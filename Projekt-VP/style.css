@@ -1,0 +1,69 @@
+body {
+    background-color: #f8f9fa; 
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 20px;
+}
+
+.container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: center;
+}
+
+.chart-box {
+    background-color: #ffffff; 
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    padding: 15px;
+}
+
+
+.country-path {
+    stroke: #ffffff;
+    stroke-width: 0.5;
+}
+
+.bar {
+    fill: #4CBB17; 
+    transition: fill 0.3s;
+}
+
+.bar:hover {
+    fill: #FF8C00; 
+}
+
+.dot {
+    stroke: #fff;
+    stroke-width: 1px;
+    opacity: 0.8;
+}
+
+.tooltip {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid #4CBB17;
+    padding: 8px;
+    border-radius: 4px;
+    pointer-events: none;
+    font-size: 12px;
+}
+
+.tooltip {
+    position: absolute;
+    text-align: center;
+    padding: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    background: white;
+    border: 2px solid #4CBB17; 
+    border-radius: 5px;
+    pointer-events: none; 
+    box-shadow: 2px 2px 10px rgba(0,0,0,0.2);
+    z-index: 1000;
+}
+
+#info-content b {
+    color: #2E8B57;
+}
