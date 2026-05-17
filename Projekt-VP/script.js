@@ -2,6 +2,11 @@ const margin = { top: 40, right: 30, bottom: 60, left: 60 };
 const width = 450 - margin.left - margin.right;
 const height = 400 - margin.top - margin.bottom;
 
+const pieWidth = 450, pieHeight = 350;
+const radius = Math.min(pieWidth, pieHeight) / 2 - 40;
+let selectedName = null; 
+let currentPieLocation = "home";   
+
 let xScale, yScale, xHist, yHist;
 let statsByTeam = [];
 
@@ -12,10 +17,16 @@ const svgMap = d3.select("#map").append("g").attr("transform", `translate(30,30)
 const svgScatter = d3.select("#scatter").append("g").attr("transform", `translate(${margin.left},${margin.top})`);
 const svgHist = d3.select("#histogram").append("g").attr("transform", `translate(${margin.left},${margin.top})`);
 
+const svgPie = d3.select("#pie-chart").append("g").attr("transform", `translate(${pieWidth / 2}, ${pieHeight / 2})`);
+
 const tooltip = d3.select("body")
     .append("div")
     .attr("class", "tooltip")
     .style("opacity", 0);
+
+const colorPie = d3.scaleOrdinal()
+    .domain(["Pobjede", "Neriješeno", "Porazi"])
+    .range(["#4CBB17", "#ccc", "#e74c3c"]);
 
 Promise.all([
     d3.json("https://raw.githubusercontent.com/holtzy/D3-graph-gallery/master/DATA/world.geojson"),
@@ -25,8 +36,7 @@ Promise.all([
 
     csvData.forEach(d => {
         d.home_score = +d.home_score;
-        d.away_score = +d.away_score;
-        
+        d.away_score = +d.away_score;     
         const year = d.date ? parseInt(d.date.split("-")[0]) : 0;
         d.match_year = year;
     });
@@ -37,7 +47,10 @@ Promise.all([
         if (!teamStatsMap.has(d.home_team)) {
             teamStatsMap.set(d.home_team, { 
                 team: d.home_team, scored: 0, conceded: 0, matches: 0,
-                yearlyGoals: new Array(10).fill(0) 
+                yearlyGoals: new Array(10).fill(0),
+                home_stats: { wins: 0, draws: 0, losses: 0 },
+                away_stats: { wins: 0, draws: 0, losses: 0 },
+                neutral_stats: { wins: 0, draws: 0, losses: 0 } 
             });
         }
         let h = teamStatsMap.get(d.home_team);
@@ -48,13 +61,29 @@ Promise.all([
         if (!teamStatsMap.has(d.away_team)) {
             teamStatsMap.set(d.away_team, { 
                 team: d.away_team, scored: 0, conceded: 0, matches: 0,
-                yearlyGoals: new Array(10).fill(0) 
+                yearlyGoals: new Array(10).fill(0),
+                home_stats: { wins: 0, draws: 0, losses: 0 },
+                away_stats: { wins: 0, draws: 0, losses: 0 },
+                neutral_stats: { wins: 0, draws: 0, losses: 0 } 
             });
         }
         let a = teamStatsMap.get(d.away_team);
         a.scored += d.away_score;
         a.conceded += d.home_score;
         a.matches += 1;
+
+        const isNeutral = d.neutral && (d.neutral.toString().toLowerCase() === "true" || d.neutral === "1");
+
+        if (d.home_score > d.away_score) {
+            if (isNeutral) { h.neutral_stats.wins++; a.neutral_stats.losses++; } 
+            else { h.home_stats.wins++; a.away_stats.losses++; }
+        } else if (d.home_score < d.away_score) {
+            if (isNeutral) { h.neutral_stats.losses++; a.neutral_stats.wins++; } 
+            else { h.home_stats.losses++; a.away_stats.wins++; }
+        } else {
+            if (isNeutral) { h.neutral_stats.draws++; a.neutral_stats.draws++; } 
+            else { h.home_stats.draws++; a.away_stats.draws++; }
+        }
 
         for (let i = 0; i < yearBins.length - 1; i++) {
             if (d.match_year >= yearBins[i] && d.match_year < yearBins[i+1]) {
@@ -154,7 +183,7 @@ Promise.all([
         })
         .on("click", function(event, d) {
             event.stopPropagation();
-            const selectedName = d.properties.name;
+            selectedName = d.properties.name;
 
             svgMap.selectAll("path").attr("data-selected", "false");
             d3.select(this).attr("data-selected", "true");
@@ -173,21 +202,28 @@ Promise.all([
                 const goloviRazlika = topTeam.scored - countryStats.scored;
                 
                 d3.select("#info-content").html(`
-                    <div style="border-left: 5px solid #FF8C00; padding-left: 10px;">
-                        <p><b>Reprezentacija:</b> <span style="font-size: 1.2em; color: #2E8B57;">${selectedName}</span></p>
-                        <p><b>Ukupno utakmica:</b> ${countryStats.matches}</p>
-                        <p><b>Zabijeni golovi:</b> ${countryStats.scored}</p>
-                        <p><b>Primljeni golovi:</b> ${countryStats.conceded}</p>
-                        <p><b>Prosjek:</b> ${avg} gol/utak</p>
-                    </div>
-                    <div style="border-left: 5px solid #2E8B57; padding-left: 10px; background-color: #f9f9f9; padding-top: 5px; padding-bottom: 5px; margin-top: 10px;">
-                        <p style="margin: 2px 0; color: #2E8B57;"><b>Globalni lider: ${topTeam.team}</b></p>
-                        <p style="margin: 2px 0;">Najviše golova u bazi: <b>${topTeam.scored}</b> (Prosjek: ${topAvg})</p>
-                        <p style="margin: 2px 0; font-size: 0.9em; color: #666;"><i>${selectedName} ima ${goloviRazlika} golova manje od lidera.</i></p>
+                    <div class="info-columns">
+                        <div class="info-col left-col">
+                            <p><b>Reprezentacija:</b> <span style="font-size: 1.1em; color: #FF8C00; font-weight: bold;">${selectedName}</span></p>
+                            <p><b>Ukupno utakmica:</b> ${countryStats.matches}</p>
+                            <p><b>Zabijeni golovi:</b> ${countryStats.scored}</p>
+                            <p><b>Primljeni golovi:</b> ${countryStats.conceded}</p>
+                            <p><b>Prosjek:</b> ${avg} gol/utak</p>
+                        </div>
+                        
+                        <div class="info-col right-col">
+                            <p><b>Globalni lider:</b> <span style="font-size: 1.1em; color: #2E8B57; font-weight: bold;">${topTeam.team}</span></p>
+                            <p><b>Najviše golova u bazi:</b> ${topTeam.scored}</p>
+                            <p><b>Prosjek lidera:</b> ${topAvg} gol/utak</p>
+                            <p style="font-size: 0.85em; color: #666; margin-top: 8px !important; font-style: italic;">
+                                ${selectedName} ima ${goloviRazlika} golova manje od lidera.
+                            </p>
+                        </div>
                     </div>
                 `);
                 
                 updateHistogram(countryStats.yearlyGoals);
+                updatePieChart(selectedName, currentPieLocation);
             } else {
                 d3.select("#info-content").html(`
                     <div style="padding: 10px; color: #666;">
@@ -204,6 +240,16 @@ Promise.all([
                 .attr("fill", t => t.team === selectedName ? "#FF8C00" : "#4CBB17")
                 .style("opacity", t => t.team === selectedName ? 1 : 0.3);
         });
+
+    d3.selectAll(".pie-btn").on("click", function() {
+        d3.selectAll(".pie-btn").classed("active", false).style("background", "#eee").style("color", "#333");
+        d3.select(this).classed("active", true).style("background", "#FF8C00").style("color", "white");
+        
+        currentPieLocation = d3.select(this).attr("data-loc");
+        updatePieChart(selectedName, currentPieLocation);
+        
+    });
+
     updateScatter(statsByTeam);
     
     const globalTotalGoals = new Array(10).fill(0);
@@ -218,6 +264,7 @@ Promise.all([
         <p>Trenutni rekorder po broju golova: <b>${topTeam.team}</b> (${topTeam.scored} golova).</p>
         <p><i>Odaberite državu na karti kako biste vidjeli njezinu povijesnu distribuciju golova kroz godine.</i></p>
     `);
+    updatePieChart(null, currentPieLocation); 
 
 }).catch(err => console.error(err));
 
@@ -250,7 +297,7 @@ function updateScatter(data) {
 
             d3.select(this)
                 .transition().duration(200)
-                .attr("r", 10)
+                .attr("r", 13)
                 .attr("stroke", "#FF8C00")
                 .attr("stroke-width", 2);
         })
@@ -260,7 +307,7 @@ function updateScatter(data) {
         })
         .on("mouseout", function(event, d) {
             tooltip.transition().duration(500).style("opacity", 0);
-            const isSelected = d3.select(this).attr("r") == 12;
+            const isSelected = d.team === selectedName;
             
             d3.select(this)
                 .transition().duration(200)
@@ -269,7 +316,7 @@ function updateScatter(data) {
                 .attr("stroke-width", isSelected ? 2 : 1);
         })
         .transition().duration(800)
-        .attr("r", 6)
+        .attr("r", d => d.team === selectedName ? 12 : 6)
         .attr("cx", d => xScale(d.scored))
         .attr("cy", d => yScale(d.conceded));
 }
@@ -306,6 +353,58 @@ function updateHistogram(data) {
         .attr("height", d => height - yHist(d));
 }
 
+function updatePieChart(countryName, locationType) {
+    let pieData = [];
+    
+    if (countryName) {
+        const countryStats = statsByTeam.find(t => t.team === countryName);
+        if (countryStats) {
+            const locObj = countryStats[locationType + "_stats"];
+            pieData = [
+                { key: "Pobjede", value: locObj.wins },
+                { key: "Neriješeno", value: locObj.draws },
+                { key: "Porazi", value: locObj.losses }
+            ];
+        }
+    } else {
+        let globalWins = 0, globalDraws = 0, globalLosses = 0;
+        
+        statsByTeam.forEach(t => {
+            const locObj = t[locationType + "_stats"];
+            globalWins += locObj.wins;
+            globalDraws += locObj.draws;
+            globalLosses += locObj.losses;
+        });
+
+        pieData = [
+            { key: "Pobjede", value: globalWins },
+            { key: "Neriješeno", value: globalDraws },
+            { key: "Porazi", value: globalLosses }
+        ];
+    }
+
+    const pie = d3.pie().value(d => d.value).sort(null);
+    const arc = d3.arc().innerRadius(0).outerRadius(radius);
+    const u = svgPie.selectAll("path").data(pie(pieData));
+
+    u.join("path")
+        .transition().duration(500)
+        .attr("d", arc)
+        .attr("fill", d => colorPie(d.data.key)) 
+        .attr("stroke", "white")
+        .style("stroke-width", "2px");
+
+    const text = svgPie.selectAll("text").data(pie(pieData));
+    
+    text.join("text")
+        .transition().duration(500)
+        .attr("transform", d => `translate(${arc.centroid(d)})`)
+        .style("text-anchor", "middle")
+        .style("font-size", "12px")
+        .style("fill", d => d.data.value > 0 ? "white" : "transparent")
+        .text(d => d.data.value > 0 ? `${d.data.key}: ${d.data.value}` : "");
+}
+
 function resetVisualization() {
     svgMap.selectAll("path")
         .attr("data-selected", "false")
@@ -332,4 +431,5 @@ function resetVisualization() {
         <p>Trenutni rekorder po broju golova: <b>${topTeam.team}</b> (${topTeam.scored} golova).</p>
         <p><i>Odaberite drugu državu na karti za detalje.</i></p>
     `);
+    updatePieChart(null, currentPieLocation); 
 }

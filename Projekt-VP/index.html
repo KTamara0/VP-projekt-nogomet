@@ -5,6 +5,8 @@
     <title>Nogometna Vizualizacija</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://d3js.org/d3.v7.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Anta&family=Audiowide&display=swap" rel="stylesheet">
 </head>
 <body>
     <div class="header" style="text-align: center;">
@@ -25,6 +27,15 @@
         <div class="chart-box">
             <h3>Distribucija golova</h3>
             <svg id="histogram" width="450" height="400"></svg>
+        </div>
+        <div class="chart-box">
+            <h3>Učinkovitost prema lokaciji</h3>
+            <div id="pie-controls" style="margin-bottom: 10px; text-align: center;">
+                <button class="pie-btn active" data-loc="home" style="cursor:pointer; padding: 5px 10px;">Doma</button>
+                <button class="pie-btn" data-loc="away" style="cursor:pointer; padding: 5px 10px;">U gostima</button>
+                <button class="pie-btn" data-loc="neutral" style="cursor:pointer; padding: 5px 10px;">Neutralan</button>
+            </div>
+            <svg id="pie-chart" width="450" height="350"></svg>
         </div>
     </div>
     
