@@ -1,5 +1,11 @@
 body {
-    background-color: #f4f6f9;
+    background-image: url('https://img.freepik.com/premium-vector/green-soccer-background-pattern-with-balls_928715-1146.jpg');
+    background-repeat: repeat;
+    background-position: center;
+    
+    background-color: rgba(244, 246, 249, 0.4);
+    background-blend-mode: overlay;
+    
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     margin: 20px;
 }
